@@ -10,12 +10,12 @@ import type { Express, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { persistMediaFromUrl, persistMediaFromBase64, persistMediaFromBuffer } from './_core/persist-media';
 
-// --- Default models per provider (newest as of Mar 2026) ---
+// --- Default models per provider (updated Jul 2026) ---
 
 const DEFAULT_MODELS: Record<string, string> = {
   anthropic: 'claude-sonnet-4-6',
   xai: 'grok-4.3',
-  openai: 'gpt-5-mini',
+  openai: 'gpt-5.6-luna',
   gemini: 'gemini-3.1-flash-lite-preview',
   mistral: 'mistral-large-latest',
   cohere: 'command-r-plus',
@@ -29,7 +29,7 @@ const DEFAULT_MODELS: Record<string, string> = {
 const FALLBACK_MODELS: Record<string, string[]> = {
   anthropic: ['claude-opus-4-7', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
   xai: ['grok-4.3', 'grok-4.20-0309-reasoning', 'grok-4.20-0309-non-reasoning', 'grok-4.20-multi-agent-0309'],
-  openai: ['gpt-5-mini', 'gpt-5.4', 'gpt-4.1', 'o4-mini', 'o3'],
+  openai: ['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.4-mini', 'gpt-5.4'],
   gemini: ['gemini-3.1-flash-lite-preview', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview', 'gemini-2.5-flash'],
   mistral: ['mistral-large-latest', 'mistral-small-latest', 'codestral-latest'],
   cohere: ['command-r-plus', 'command-r', 'command-a-03-2025'],
@@ -92,7 +92,7 @@ const IMAGE_GEN_DEFAULTS: Record<string, string> = {
 
 // Vision-capable models per provider (models that accept images)
 const VISION_MODELS: Record<string, string[]> = {
-  openai: ['gpt-5-mini', 'gpt-5.4', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'gpt-4o-mini'],
+  openai: ['gpt-5.6-luna', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.4-mini', 'gpt-5.4'],
   anthropic: ['claude-opus-4-7', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
   xai: ['grok-4.3', 'grok-4.20-0309-reasoning'],
   gemini: ['gemini-3.1-pro-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview', 'gemini-2.5-flash'],
@@ -101,7 +101,7 @@ const VISION_MODELS: Record<string, string[]> = {
 };
 
 const VISION_DEFAULTS: Record<string, string> = {
-  openai: 'gpt-5-mini',
+  openai: 'gpt-5.6-luna',
   anthropic: 'claude-sonnet-4-6',
   xai: 'grok-4.3',
   gemini: 'gemini-3.1-flash-lite-preview',
@@ -393,6 +393,7 @@ function buildOpenAIBody(
   temperature?: number,
   maxTokens?: number,
 ): Record<string, unknown> {
+  const usesGpt5Parameters = /^gpt-5(?:\.|-|$)/.test(model);
   const body: Record<string, unknown> = {
     model,
     messages,
@@ -402,8 +403,16 @@ function buildOpenAIBody(
     body.tools = tools;
     body.tool_choice = 'auto';
   }
-  if (temperature !== undefined) body.temperature = temperature;
-  if (maxTokens) body.max_tokens = maxTokens;
+  // GPT-5-class chat models use max_completion_tokens and only accept the
+  // default temperature. Keep the legacy OpenAI-compatible shape for xAI,
+  // Mistral, Hugging Face, and older OpenAI models.
+  if (temperature !== undefined && !usesGpt5Parameters) {
+    body.temperature = temperature;
+  }
+  if (maxTokens) {
+    if (usesGpt5Parameters) body.max_completion_tokens = maxTokens;
+    else body.max_tokens = maxTokens;
+  }
   return body;
 }
 
@@ -962,8 +971,7 @@ export function registerDreamerProxy(app: Express) {
 
     // If tools are present and provider supports direct API, use direct streaming
     const directProviders = ['anthropic', 'openai', 'xai', 'mistral', 'huggingface'];
-    const hasTools = tools && tools.length > 0;
-    const useDirectAPI = hasTools && directProviders.includes(provider) && providerKey;
+    const useDirectAPI = directProviders.includes(provider) && Boolean(providerKey);
 
     try {
       if (useDirectAPI) {

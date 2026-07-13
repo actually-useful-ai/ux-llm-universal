@@ -98,7 +98,7 @@ Manus uses an async task-based workflow instead of streaming chat -- submit a ta
 
 ```bash
 # Clone and install
-git clone https://github.com/lukeslp/ux-llm-universal.git
+git clone https://github.com/actually-useful-ai/ux-llm-universal.git
 cd ux-llm-universal
 pnpm install
 
@@ -136,9 +136,28 @@ Canonicalization work already shipped in this repo:
 - direct add-to-collection actions from gallery and favorites
 - presets persistence in `ux-glm-chat`
 
-Known verification note:
+Recovery verification completed July 10, 2026:
 
-- `pnpm run check` still has baseline pre-existing TypeScript failures outside this migration slice, including `client/src/contexts/JobContext.tsx`, `client/src/lib/emoji-replace.tsx`, `client/src/lib/tool-service.ts`, and `server/dreamer-proxy.ts`
+- `pnpm check`, `pnpm test`, and `pnpm build` pass.
+- The rebuilt production output matched all 75 rescued assets byte-for-byte.
+- The rebuilt index matched the preserved original server index.
+- The full app is live again at `/io/chat/` on port 3460.
+
+## Production deployment
+
+Drummer serves write-protected releases from:
+
+```text
+/home/coolhand/deploy/ux-llm-universal/releases/<commit>
+/home/coolhand/deploy/ux-llm-universal/current
+```
+
+Mutable uploads live at `/home/coolhand/state/ux-llm-universal/uploads`.
+Provider configuration remains outside releases under
+`/etc/dreamer/ux-llm-universal.env`.
+
+The smaller Geepers research companion is a separate product at `geepers.ai`
+and `/geepers/`; it does not replace this application.
 
 ## Environment variables
 

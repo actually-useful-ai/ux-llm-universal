@@ -145,10 +145,10 @@ export interface AppSettings {
 export const OLLAMA_CLOUD_URL = 'https://ollama.com';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  provider: 'ollama',
+  provider: 'openai',
   connectionMode: 'cloud',
   ollamaUrl: 'https://ollama.com',
-  defaultModel: 'glm-5',
+  defaultModel: 'gpt-5.6-luna',
   systemPrompt: '',
   temperature: 0.7,
   topP: 0.9,

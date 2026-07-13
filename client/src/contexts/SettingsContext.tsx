@@ -14,8 +14,11 @@ function loadSettings(): AppSettings {
     const data = localStorage.getItem(SETTINGS_KEY);
     if (!data) return DEFAULT_SETTINGS;
     const stored: Partial<AppSettings> = JSON.parse(data);
-    // Ensure defaultModel is always glm-5 regardless of stored settings
-    stored.defaultModel = 'glm-5';
+    // Preserve explicit provider choices, but repair a missing model using the
+    // selected provider's current default.
+    if (!stored.defaultModel) {
+      stored.defaultModel = stored.provider === 'ollama' ? 'glm-5' : DEFAULT_SETTINGS.defaultModel;
+    }
     // Strip legacy 'mode' field if present
     delete (stored as Record<string, unknown>).mode;
     return { ...DEFAULT_SETTINGS, ...stored };
