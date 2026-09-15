@@ -1,10 +1,12 @@
 # Universal Chat
 
-Canonical `/io/chat` app for streaming chat, image/video/TTS generation, research, artifact management, and public sharing across Ollama and cloud providers.
+Universal Chat brings streaming chat, image and video generation, text-to-speech, research, and artifact sharing into one app for Ollama and cloud providers.
+
+[![Read the guide](https://img.shields.io/badge/Read-Guide-2563eb?style=flat-square)](#quick-start) [![MIT code license](https://img.shields.io/badge/Code-MIT-181717?style=flat-square)](LICENSE) [![Actually Useful AI collection](https://img.shields.io/badge/Actually_Useful_AI-Collection-181717?style=flat-square)](https://github.com/actually-useful-ai)
 
 ## What is this
 
-This repo is the canonical user-facing AI surface mounted at `https://dr.eamer.dev/io/chat/*`. It is the consolidation target for the older `/io/images`, `/io/vision`, `/io/voice`, `/io/media`, and `/io/studio` surfaces.
+This repo is the canonical language-model interface mounted at `https://dr.eamer.dev/io/chat/*`. It is the consolidation target for the older `/io/images`, `/io/vision`, `/io/voice`, `/io/media`, and `/io/studio` surfaces.
 
 It provides one shared React + Express app for:
 - conversational chat
@@ -256,8 +258,11 @@ Highest-value remaining consolidation work:
 
 ## License
 
-MIT
+[MIT](LICENSE).
 
-## Author
+## Around here
 
-Built by [Luke Steuber](https://lukesteuber.com)
+[Luke Steuber](https://github.com/lukeslp) · [Data Poems](https://github.com/data-poems) · [Ambient Time](https://github.com/ambient-time) · [Actually Useful AI](https://github.com/actually-useful-ai) · [One Impossible Thing](https://github.com/one-impossible-thing)
+
+Made by [Luke Steuber](https://lukesteuber.com). Questions or collaboration:
+[luke@lukesteuber.com](mailto:luke@lukesteuber.com).
