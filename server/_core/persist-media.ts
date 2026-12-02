@@ -1,16 +1,12 @@
-// ============================================================
-// persist-media — download generated media from a provider's
-// temporary URL and save it under /home/coolhand/data/generated/
-// so we own the durable URL. Single-user system; served by
-// Caddy at /generated/* with immutable cache headers.
-// ============================================================
+// Download generated media from temporary provider URLs to durable local storage.
+// Serve GENERATED_ROOT at GENERATED_PUBLIC_PREFIX through a reverse proxy.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 const GENERATED_ROOT =
-  process.env.GENERATED_ROOT || "/home/coolhand/data/generated";
+  process.env.GENERATED_ROOT || path.resolve("generated");
 const PUBLIC_PREFIX =
   process.env.GENERATED_PUBLIC_PREFIX || "/generated";
 // Videos can be 50MB+; allow a generous timeout.
@@ -62,7 +58,7 @@ function todayDir(): string {
 /**
  * Download bytes from a temporary provider URL and save them under
  * GENERATED_ROOT/{kind}s/YYYY-MM-DD/<uuid>.<ext>. Returns the public
- * URL (served by Caddy) plus the local path for debugging.
+ * URL (served by a reverse proxy) plus the local path for debugging.
  *
  * Throws on upstream non-2xx or network/disk failure. Callers should
  * decide whether to fall back to the upstream URL.
@@ -100,7 +96,7 @@ export async function persistMediaFromUrl(
 }
 
 /**
- * Persist a base64-encoded payload (no upstream URL — e.g. Gemini's
+ * Persist a base64-encoded payload (no upstream URL, e.g. Gemini's
  * inline image bytes or OpenAI gpt-image-1 b64_json). Same return
  * shape as persistMediaFromUrl.
  */
@@ -113,7 +109,7 @@ export async function persistMediaFromBase64(
 
 /**
  * Persist a raw Buffer (e.g. an authenticated fetch result the caller
- * already has in memory). Saves the bytes verbatim — no re-encoding.
+ * already has in memory). Saves the bytes verbatim with no re-encoding.
  */
 export async function persistMediaFromBuffer(
   buf: Buffer,

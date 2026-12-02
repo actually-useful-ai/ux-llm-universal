@@ -3,16 +3,17 @@ import express from "express";
 import { registerOllamaProxy } from "./ollama-proxy";
 import http from "http";
 
-// We can't mock global fetch because the test itself uses fetch to call the proxy.
-// Instead, we test the proxy by intercepting the upstream call at a real mock server.
+// Proxy integration tests use a local mock upstream.
 
 function createMockOllama(handler: (req: http.IncomingMessage, res: http.ServerResponse) => void): Promise<{ url: string; close: () => void }> {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
     server.listen(0, () => {
       const port = (server.address() as any).port;
+      const url = `http://127.0.0.1:${port}`;
+      vi.stubEnv("OLLAMA_HOST", url);
       resolve({
-        url: `http://127.0.0.1:${port}`,
+        url,
         close: () => server.close(),
       });
     });
@@ -36,21 +37,18 @@ function startProxy(): Promise<{ url: string; close: () => void }> {
 
 describe("ollama-proxy", () => {
   let proxy: { url: string; close: () => void };
-  let savedOllamaHost: string | undefined;
-
   beforeEach(async () => {
-    // The SSRF guard blocks loopback targets unless they are the
-    // operator-configured host (OLLAMA_HOST/OLLAMA_URL). The mock upstream
-    // lives on 127.0.0.1, so opt it in the same way a real local Ollama
-    // deployment would be.
-    savedOllamaHost = process.env.OLLAMA_HOST;
-    process.env.OLLAMA_HOST = "127.0.0.1";
+    vi.stubEnv("OLLAMA_HOST", "");
+    vi.stubEnv("OLLAMA_URL", "");
+    vi.stubEnv("OLLAMA_API_KEY", "");
+    vi.stubEnv("OLLAMA_KEY_ID", "");
+    vi.stubEnv("OLLAMA_KEY_SECRET", "");
     proxy = await startProxy();
   });
 
   afterEach(() => {
-    if (savedOllamaHost === undefined) delete process.env.OLLAMA_HOST;
-    else process.env.OLLAMA_HOST = savedOllamaHost;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     proxy.close();
   });
 
@@ -151,6 +149,7 @@ describe("ollama-proxy", () => {
     });
 
     it("returns connected:false when upstream is unreachable", async () => {
+      vi.stubEnv("OLLAMA_HOST", "http://127.0.0.1:19999");
       const response = await fetch(`${proxy.url}/api/ollama/health`, {
         headers: {
           "x-ollama-url": "http://127.0.0.1:19999", // nothing listening
@@ -263,8 +262,13 @@ describe("ollama-proxy", () => {
 
   describe("cloud mode routing", () => {
     it("routes to ollama.com when x-ollama-url is 'cloud'", async () => {
-      // We can't actually hit ollama.com in tests, but we can verify the health
-      // endpoint returns the correct URL
+      const realFetch = globalThis.fetch;
+      const upstream = vi.fn(async () => new Response('{"models":[]}', { status: 200 }));
+      vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+        String(input).startsWith("https://ollama.com/")
+          ? upstream()
+          : realFetch(input, init)
+      );
       const response = await fetch(`${proxy.url}/api/ollama/health`, {
         headers: {
           "x-ollama-url": "cloud",
@@ -274,6 +278,105 @@ describe("ollama-proxy", () => {
 
       const data = await response.json();
       expect(data.url).toBe("https://ollama.com");
+      expect(data.connected).toBe(true);
+      expect(upstream).toHaveBeenCalledOnce();
     });
+  });
+});
+
+// Call registered handlers directly so security checks never need an upstream.
+describe("Ollama upstream policy", () => {
+  let routes: Map<string, Function>;
+  let upstream: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.stubEnv("OLLAMA_URL", "https://configured.example:8443");
+    vi.stubEnv("OLLAMA_HOST", "http://localhost:11434");
+    vi.stubEnv("OLLAMA_API_KEY", "server-key");
+    vi.stubEnv("OLLAMA_KEY_ID", "");
+    vi.stubEnv("OLLAMA_KEY_SECRET", "");
+    routes = new Map();
+    const register = (path: string, handler: Function) => routes.set(path, handler);
+    registerOllamaProxy({ get: register, post: register } as unknown as express.Express);
+    upstream = vi.fn(async () => new Response('{"models":[]}', { status: 200 }));
+    vi.stubGlobal("fetch", upstream);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function request(target: string | undefined, key?: string, route = "/api/ollama/tags") {
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    };
+    await routes.get(route)!({ headers: { "x-ollama-url": target, "x-ollama-key": key } }, res);
+    return res;
+  }
+
+  it.each([
+    "https://unapproved.example", "https://8.8.8.8", "http://169.254.169.254",
+    "https://ollama.com:8443", "http://ollama.com", "https://ollama.com.evil.example",
+    "https://configured.example", "http://localhost:1234", "ftp://configured.example:8443",
+    "https://user:pass@ollama.com", "https://ollama.com?target=other", "https://ollama.com#fragment",
+    "not a URL",
+  ])("rejects unapproved or malformed target %s before fetching", async target => {
+    const res = await request(target, "client-key");
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each(["/api/ollama/tags", "/api/ollama/chat", "/api/ollama/chat/stream", "/api/ollama/health"])(
+    "enforces the origin policy for %s", async route => {
+      const res = await request("https://unapproved.example", undefined, route);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(upstream).not.toHaveBeenCalled();
+    },
+  );
+
+  it("sends server credentials only to the configured origin", async () => {
+    await request("https://configured.example:8443/");
+    expect(upstream).toHaveBeenCalledWith("https://configured.example:8443/api/tags", expect.objectContaining({
+      headers: { Authorization: "Bearer server-key" }, redirect: "error",
+    }));
+  });
+
+  it.each(["cloud", "http://localhost:11434"])("does not send server credentials to another approved origin: %s", async target => {
+    await request(target);
+    expect(upstream.mock.calls[0][1].headers).toEqual({});
+  });
+
+  it("uses a client key instead of the configured server key", async () => {
+    await request("http://localhost:11434", "client-key");
+    expect(upstream.mock.calls[0][1].headers).toEqual({ Authorization: "Bearer client-key" });
+  });
+
+  it("binds two-part credentials to cloud when no upstream is configured", async () => {
+    vi.stubEnv("OLLAMA_URL", "");
+    vi.stubEnv("OLLAMA_HOST", "");
+    vi.stubEnv("OLLAMA_KEY_ID", "key-id");
+    vi.stubEnv("OLLAMA_KEY_SECRET", "key-secret");
+    await request(undefined);
+    expect(upstream).toHaveBeenCalledWith("https://ollama.com/api/tags", expect.objectContaining({
+      headers: { Authorization: "Bearer key-id.key-secret" },
+    }));
+  });
+
+  it("reports two-part key availability as a boolean without returning key material", async () => {
+    vi.stubEnv("OLLAMA_KEY_ID", "test-id");
+    vi.stubEnv("OLLAMA_KEY_SECRET", "test-secret");
+    const res = await request(undefined, undefined, "/api/ollama/config");
+    expect(res.json).toHaveBeenCalledWith({ hasServerKey: true, defaultMode: "cloud" });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("disables redirect following on all upstream requests", async () => {
+    for (const route of ["/api/ollama/tags", "/api/ollama/chat", "/api/ollama/chat/stream", "/api/ollama/health"]) {
+      upstream.mockResolvedValueOnce(new Response(null, { status: 302 }));
+      await request("cloud", undefined, route);
+      expect(upstream.mock.calls.at(-1)?.[1].redirect).toBe("error");
+    }
   });
 });

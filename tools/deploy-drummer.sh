@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# File Purpose: Build and deploy a reviewed Universal Chat revision to drummer.
+# File Purpose: Build and deploy a reviewed Universal Chat revision to a configured SSH target.
 # Primary Functions: Build one commit, install its full lockfile, externalize uploads, and atomically activate it.
 # Inputs/Outputs: Accepts a Git ref; updates immutable release/current/previous links and validates public routes.
 
 set -euo pipefail
 
-remote="${UNIVERSAL_CHAT_REMOTE:-drummer}"
+remote="${UNIVERSAL_CHAT_REMOTE:?Set UNIVERSAL_CHAT_REMOTE to an SSH deployment target}"
 ref="${1:-main}"
-release_root="${UNIVERSAL_CHAT_RELEASE_ROOT:-/home/coolhand/deploy/ux-llm-universal}"
+release_root="${UNIVERSAL_CHAT_RELEASE_ROOT:-/srv/universal-chat}"
+uploads_root="${UNIVERSAL_CHAT_UPLOADS_ROOT:-/var/lib/universal-chat/uploads}"
+env_file="${UNIVERSAL_CHAT_ENV_FILE:-/etc/universal-chat/universal-chat.env}"
+health_url="${UNIVERSAL_CHAT_HEALTH_URL:-http://127.0.0.1:3000/api/providers}"
 sha="$(git rev-parse --verify "${ref}^{commit}")"
 build_root="$(mktemp -d "${TMPDIR:-/tmp}/ux-universal-deploy.XXXXXX")"
 
@@ -26,7 +29,7 @@ git archive "$sha" | tar -x -C "$build_root"
 )
 
 release_dir="$release_root/releases/$sha"
-ssh "$remote" "install -d -m 755 '$release_root/releases' '$release_dir' /home/coolhand/state/ux-llm-universal/uploads"
+ssh "$remote" "install -d -m 755 '$release_root/releases' '$release_dir' '$uploads_root'"
 rsync -a --delete \
   "$build_root/dist" \
   "$build_root/deploy" \
@@ -36,12 +39,15 @@ rsync -a --delete \
   "$build_root/pnpm-lock.yaml" \
   "$remote:$release_dir/"
 
-ssh "$remote" bash -s -- "$release_root" "$release_dir" <<'REMOTE_SCRIPT'
+ssh "$remote" bash -s -- "$release_root" "$release_dir" "$uploads_root" "$env_file" "$health_url" <<'REMOTE_SCRIPT'
 set -euo pipefail
 release_root="$1"
 release_dir="$2"
+uploads_root="$3"
+env_file="$4"
+health_url="$5"
 
-test -f /etc/dreamer/ux-llm-universal.env
+test -f "$env_file"
 test -f "$release_dir/deploy/ux-llm-universal.service"
 node --check "$release_dir/dist/index.js"
 
@@ -49,7 +55,7 @@ cd "$release_dir"
 # The bundled server imports Vite's static helper, so the full lockfile is
 # required at runtime even though most dev tooling is build-only.
 pnpm install --frozen-lockfile
-ln -sfn /home/coolhand/state/ux-llm-universal/uploads "$release_dir/uploads"
+ln -sfn "$uploads_root" "$release_dir/uploads"
 
 find "$release_dir" -type f -exec chmod a-w {} +
 find "$release_dir" -type d -exec chmod a-w {} +
@@ -88,7 +94,7 @@ sudo install -o root -g root -m 644 \
   /etc/systemd/system/ux-llm-universal.service
 sudo systemctl daemon-reload
 sudo systemctl restart ux-llm-universal.service
-curl --fail --silent --show-error http://127.0.0.1:3460/api/providers >/dev/null
+curl --fail --silent --show-error "$health_url" >/dev/null
 trap - ERR
 
 echo "Activated Universal Chat release: $(basename "$release_dir")"

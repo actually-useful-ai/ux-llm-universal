@@ -6,10 +6,8 @@ into one universal app. Produced 2026-06-09 from a full read of both repos. Comp
 
 ## Conventions
 
-- `glm` = `/home/coolhand/projects/ux-glm-chat` (the BASE — universal evolves in place here)
-- `media` = `/home/coolhand/projects/ux-llm-media` (the donor)
-- Both live until Stage 6 cutover. Production deploy is glm built in place; `servers/geepers-chat`
-  is a symlink to the glm dir; sm key `geepers-chat`.
+- `glm` = the base `ux-glm-chat` checkout.
+- `media` = the donor `ux-llm-media` checkout.
 
 ## Section 1: Target Architecture
 
@@ -37,17 +35,17 @@ into one universal app. Produced 2026-06-09 from a full read of both repos. Comp
 ### Server layout
 
 **dreamer-proxy.ts remains the single generation hub.** Additions to `server/_core/index.ts`:
-- `registerDownloadProxy(app)` — SSRF-guarded download proxy lifted from media
-- `registerXaiChatStream(app)` — media's `POST /api/xai/chat/stream` SSE endpoint (standalone file)
+- `registerDownloadProxy(app)`: SSRF-guarded download proxy lifted from media
+- `registerXaiChatStream(app)`: media's `POST /api/xai/chat/stream` SSE endpoint (standalone file)
 - Media tRPC routers added to `server/routers.ts`: cache, autoRetry, batch, favorites, sharing,
-  xai-generation (register as `xaiGen`, NOT `xai` — see Section 4)
+  xai-generation (register as `xaiGen`, NOT `xai`: see Section 4)
 
 Stays unchanged: ollama-proxy, manus-proxy, safeguard-proxy, xai-utility-proxy,
 public-artifact-proxy (extended for shareLinks tokens).
 
 New files: `server/download-proxy.ts`, `server/_core/ssrf-guard.ts` (verbatim from media),
 `server/xai-api.ts` (extracted non-chat functions from media's xai.ts: generateImage, editImage,
-generateVideo, textToSpeech — needed by batch + autoRetry routers).
+generateVideo, textToSpeech: needed by batch + autoRetry routers).
 
 ### Unified schema (glm base + media shapes)
 
@@ -71,23 +69,23 @@ varchar(32); `metadata` text → native JSON; `provider` column absorbed into me
 
 ## Section 2: Migration Sequence (each stage independently verifiable)
 
-### Stage 0 — Pre-flight (0.5h)
-- Both apps `pnpm build` clean; both healthy in `sm status`
+### Stage 0: Pre-flight (0.5h)
+- Both apps pass `pnpm build`
 - MySQL backups: `mysqldump ux_glm_chat > /tmp/ux_glm_chat_pre_merge.sql`;
   `mysqldump ux_llm_media > /tmp/ux_llm_media_pre_merge.sql`
-- Confirmed: same MySQL server (localhost:3306), different DBs — `ux_glm_chat` (glm .env:24),
-  `ux_llm_media` (media .env:5). Cross-DB SQL works natively.
+- Confirmed: same MySQL server (localhost:3306), different DBs; `ux_glm_chat`,
+  `ux_llm_media`. Cross-DB SQL works natively.
 - Record git HEADs. Rollback: nothing.
 
-### Stage 1 — Schema expansion in glm (TS only, no db:push) (1.5h)
+### Stage 1: Schema expansion in glm (TS only, no db:push) (1.5h)
 `drizzle/schema.ts`: add `cachedContent` (new table; keep `artifacts` definition with a
-`// LEGACY — remove after Stage 3` marker so artifactsRouter compiles); replace
+`// LEGACY: remove after Stage 3` marker so artifactsRouter compiles); replace
 collectionArtifacts with collectionItems; update collections/savedPrompts/rewriteRules columns;
 add favorites + shareLinks; export new types. `drizzle/relations.ts`: add relations.
-**Do NOT run `pnpm db:push`** — Stage 3 does explicit SQL first.
+**Do NOT run `pnpm db:push`**: Stage 3 does explicit SQL first.
 Verify: `pnpm check` no NEW errors vs the known 4-file baseline. Rollback: git revert.
 
-### Stage 2 — Server-side port into glm (3h)
+### Stage 2: Server-side port into glm (3h)
 Create: `_core/ssrf-guard.ts`, `download-proxy.ts`, `xai-chat-stream.ts`, `xai-api.ts`,
 `routers/{cache,favorites,sharing,batch,autoRetry}.ts` (lifted, imports adjusted:
 autoRetry's `from "../xai"` → `from "../xai-api"`).
@@ -97,10 +95,10 @@ rate limits: keep glm `generationThrottle` for Express proxy paths, add media's
 `perIpRateLimit`/`concurrencyLimit`/`isTrpcGenerationPath` for the SSE chat stream, /api/download,
 and tRPC generation procedures; add `/uploads` static); `server/rate-limit.ts` (add the 3 media
 exports); `server/_core/env.ts` (add 4 provider key fields); `server/_core/context.ts` (take
-media's version — adds getOrCreateLocalAdmin standalone posture; OAuth path unchanged).
+media's version: adds getOrCreateLocalAdmin standalone posture; OAuth path unchanged).
 Verify: `pnpm build` + tests pass; production untouched. Rollback: git revert.
 
-### Stage 3 — Data migration, MySQL (1.5h incl. dry run)
+### Stage 3: Data migration, MySQL (1.5h incl. dry run)
 **3a:** dry-run everything against `ux_universal_staging` (import of the backup) first.
 **3b DDL on ux_glm_chat:** CREATE cached_content / collection_items / favorites / share_links;
 ALTER saved_prompts (+isRewrite,+updatedAt), rewrite_rules (+attempts), collections
@@ -116,35 +114,31 @@ favorites/share_links remapped via contentUrl+userId join; rewrite_rules direct.
 **3g:** UPDATE collections.itemCount. **3h:** row-count validation.
 Rollback: restore /tmp backups.
 
-### Stage 4 — Client-side port into glm (3h)
+### Stage 4: Client-side port into glm (3h)
 Create from media: ImageGenPage, ImageEditPage, VideoEditPage, RewriteHistoryPage, ApiKeyPage,
 ComparisonPage; JobManager context; AutoRetryBadge, KeyboardShortcutsHelp components.
 Reconcile: ShowcasePage (take richer), nav/AppLayout vs DashboardLayout/Sidebar.
 Modify: router registration (add /images, /images/edit, /videos/edit, /rewrites, /api-key,
 /compare), context providers. tRPC client needs no changes (new routers auto-callable).
-AUDIT FIRST: ImageGenPanel/VideoGenPanel call sites — each UI action must use exactly ONE
+AUDIT FIRST: ImageGenPanel/VideoGenPanel call sites: each UI action must use exactly ONE
 path (tRPC mutation OR dreamer-proxy Express route), never both (double-billing risk).
 Verify: pnpm dev renders all new pages, pnpm check no new errors. Rollback: revert client commits.
 
-### Stage 5 — Build, smoke, deploy (1h)
-pnpm build; sm restart geepers-chat; manual smoke (Converse, image gen, gallery, a migrated
+### Stage 5: Build, smoke, deploy (1h)
+pnpm build; restart the configured service; manual smoke (Converse, image gen, gallery, a migrated
 share token). Then DROP artifacts + collection_artifacts; remove LEGACY schema definition;
 `pnpm db:push` only to sync Drizzle's journal (no-op).
 Verify: healthy at 3460; /io/media still up at 5066. Rollback: restore backup + old build.
 
-### Stage 6 — Cutover (0.5h, Caddy/sm steps executed by Luke)
+### Stage 6: Cutover (0.5h, reverse proxy and service configuration)
 1. Verify universal serves everything at /io/chat
 2. Caddy: `/io/media/*` → `redir ... 308` into /io/chat/create (308 preserves method).
-   NOTE the Caddyfile redir-matcher pitfall: must be `redir * <to> 308` — a bare `redir /path 308`
+   NOTE the Caddyfile redir-matcher pitfall: must be `redir * <to> 308`: a bare `redir /path 308`
    parses the path as a matcher and silently no-ops (endemic bug found 2026-06-09).
-3. Media's `/uploads/*`: simplest is a Caddy static rule at the old uploads dir so migrated
+3. Media's `/uploads/*` can use a Caddy static rule at the old uploads dir so migrated
    DB contentUrls keep resolving; retire later after URL audit.
-4. `sm stop ux-llm-media`; remove its sm entry (then restart service-manager-monitor — the
-   running monitor holds SERVICES in memory and will resurrect stopped services otherwise).
-5. Repo: Option A (recommended) — `git remote set-url origin` to
-   `actually-useful-ai/ux-llm-universal` (create empty repo first), push, then optionally
-   `mv ux-glm-chat ux-llm-universal` (deploy unaffected if servers/geepers-chat symlink is
-   updated to the new path at the same time — check start.sh cd target too).
+4. Stop the retired media service and remove its service configuration after
+   validating the migrated routes and uploaded-media URLs.
 
 ## Section 3: DB migration key points
 - Same MySQL server, cross-DB SQL fine. User dedup by openId. Media cached_content gets new
@@ -158,28 +152,28 @@ Verify: healthy at 3460; /io/media still up at 5066. Rollback: restore backup + 
   non-chat generation functions into xai-api.ts.
 - `server/routers/xai.ts` chat/createResponse procedures (dual-path hazard); keep the
   generation procedures, registered as `xaiGen`.
-- `server/{openai,gemini,runware}.ts` — dreamer-proxy covers; before dropping, check
+- `server/{openai,gemini,runware}.ts`: dreamer-proxy covers; before dropping, check
   dreamer-proxy handles multipart image-edit; rescue only missing functions.
 - `server/_core/systemRouter.ts` (keep glm's), `storage.ts` (keep glm's if storagePut signature
-  matches — batchRouter depends on it), `OfflineQueue.tsx` (glm has it), client-side direct
+  matches: batchRouter depends on it), `OfflineQueue.tsx` (glm has it), client-side direct
   download logic (superseded by download proxy).
 
 ## Section 5: Risk register (top 5)
-1. **contentUrl join ambiguity** in favorites/shareLinks remap (HIGH) — pre-check duplicates;
+1. **contentUrl join ambiguity** in favorites/shareLinks remap (HIGH): pre-check duplicates;
    userId guard in join.
 2. **ID collision / stale references**: collection_artifacts→collection_items must complete
-   before artifacts drops (MED) — sequenced in Stage 3.
-3. **rate-limit merge drift** (LOW-MED) — media's env-tunable impl is the base for the 3 new
+   before artifacts drops (MED): sequenced in Stage 3.
+3. **rate-limit merge drift** (LOW-MED): media's env-tunable impl is the base for the 3 new
    exports; glm's generationThrottle untouched.
-4. **Double-billing dual paths** tRPC vs dreamer-proxy (MED) — Stage 4 call-site audit;
+4. **Double-billing dual paths** tRPC vs dreamer-proxy (MED): Stage 4 call-site audit;
    one path per UI action.
-5. **Symlink/rename breakage** at Stage 6 (MED) — read start.sh + sm working_dir before renaming;
-   update symlink atomically with the rename.
+5. **Symlink/rename breakage** at Stage 6 (MED): confirm service paths before renaming;
+   update symlinks atomically with the rename.
 
 ## Effort: ~11 hours total (S0 0.5 / S1 1.5 / S2 3 / S3 1.5 / S4 3 / S5 1 / S6 0.5)
 
 ## Key files to read before touching anything
 glm: drizzle/schema.ts, server/dreamer-proxy.ts (registry lines 15-145), server/_core/index.ts,
-server/routers.ts, server/rate-limit.ts, server/db.ts, server/_core/context.ts, CLAUDE.md.
+server/routers.ts, server/rate-limit.ts, server/db.ts, server/_core/context.ts.
 media: drizzle/schema.ts, server/routers.ts (11 routers), server/_core/rate-limit.ts,
 server/_core/ssrf-guard.ts, server/routers/autoRetry.ts, server/db.ts (lines 99-744), server/xai.ts.

@@ -131,3 +131,6 @@ REPO_AUDIT.md
 
 # User-uploaded media served at /uploads (content, not code)
 uploads/
+
+# Generated media stored locally
+generated/

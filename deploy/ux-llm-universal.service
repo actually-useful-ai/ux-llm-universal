@@ -1,5 +1,5 @@
 # File Purpose: Run the full Universal Chat application at /io/chat.
-# Primary Settings: Immutable release symlink, restricted provider environment, port 3460.
+# Primary Settings: Immutable release symlink, restricted provider environment, port 3000.
 # Inputs/Outputs (I/O): HTTP from Caddy in; SPA, JSON, tRPC, media, and SSE responses out.
 [Unit]
 Description=Universal Chat (full /io/chat UX)
@@ -8,12 +8,12 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=coolhand
-Group=coolhand
-WorkingDirectory=/home/coolhand/deploy/ux-llm-universal/current
-EnvironmentFile=-/etc/dreamer/secrets.env
-EnvironmentFile=/etc/dreamer/ux-llm-universal.env
-ExecStart=/usr/bin/node /home/coolhand/deploy/ux-llm-universal/current/dist/index.js
+User=universal-chat
+Group=universal-chat
+WorkingDirectory=/srv/universal-chat/current
+Environment=PORT=3000
+EnvironmentFile=/etc/universal-chat/universal-chat.env
+ExecStart=/usr/bin/node /srv/universal-chat/current/dist/index.js
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

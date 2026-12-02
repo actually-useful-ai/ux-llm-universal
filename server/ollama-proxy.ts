@@ -1,5 +1,5 @@
 // ============================================================
-// Ollama API Proxy — Server-side relay to bypass CORS
+// Ollama API Proxy: server-side relay to bypass CORS
 // Supports: Local, Remote, and Ollama Cloud (ollama.com)
 // Routes: /api/ollama/*
 // ============================================================
@@ -11,7 +11,7 @@ const OLLAMA_CLOUD_URL = 'https://ollama.com';
 const DEFAULT_TIMEOUT = 120_000; // 2 minutes for long model responses
 
 /**
- * Thrown when a client-supplied x-ollama-url points somewhere we refuse to
+ * Thrown when a client-supplied x-ollama-url points somewhere the proxy refuses to
  * proxy (internal hosts, link-local/metadata, non-http schemes). Carries a
  * client-safe message; callers map it to HTTP 400.
  */
@@ -22,25 +22,24 @@ class TargetRejectedError extends Error {
   }
 }
 
-// Hosts the proxy is always allowed to reach, regardless of the SSRF guard.
-// The default Ollama cloud endpoint, plus an optional operator-configured
-// host from the environment (OLLAMA_URL / OLLAMA_HOST). Compared by hostname.
-function allowedHostnames(): Set<string> {
-  const allowed = new Set<string>();
-  const add = (raw: string | undefined) => {
-    if (!raw) return;
-    try {
-      // Accept bare host:port or a full URL.
-      const u = new URL(raw.includes('://') ? raw : `http://${raw}`);
-      if (u.hostname) allowed.add(u.hostname.toLowerCase());
-    } catch {
-      /* ignore unparseable env value */
-    }
-  };
-  add(OLLAMA_CLOUD_URL);
-  add(process.env.OLLAMA_URL);
-  add(process.env.OLLAMA_HOST);
-  return allowed;
+// Trust exact origins, including scheme and port. Local servers require opt-in.
+function configuredOrigin(raw: string | undefined): string | undefined {
+  if (!raw) return;
+  try {
+    const url = new URL(raw.includes('://') ? raw : `http://${raw}`);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
+    return url.origin;
+  } catch {
+    return;
+  }
+}
+
+function allowedOrigins(): Set<string> {
+  return new Set([
+    OLLAMA_CLOUD_URL,
+    configuredOrigin(process.env.OLLAMA_URL),
+    configuredOrigin(process.env.OLLAMA_HOST),
+  ].filter((origin): origin is string => Boolean(origin)));
 }
 
 // Reject IPs that resolve to the host itself, private ranges, or
@@ -71,17 +70,17 @@ function isBlockedIp(host: string): boolean {
     if (low === '::1' || low === '::') return true; // loopback / unspecified
     if (low.startsWith('fe80')) return true; // link-local
     if (low.startsWith('fc') || low.startsWith('fd')) return true; // unique-local fc00::/7
-    // IPv4-mapped (::ffff:a.b.c.d) — re-check the embedded v4 address.
+    // IPv4-mapped (::ffff:a.b.c.d): re-check the embedded v4 address.
     const mapped = /::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(low);
     if (mapped) return isBlockedIp(mapped[1]);
     return false;
   }
-  return false; // not an IP literal — hostname handling is the allow-list's job
+  return false; // not an IP literal; hostname handling is the allow-list's job
 }
 
 /**
  * Validate a fully-resolved target URL against the SSRF allow-list.
- * Throws TargetRejectedError on anything we refuse to proxy.
+ * Throws TargetRejectedError on anything the proxy refuses to proxy.
  */
 function assertTargetAllowed(baseUrl: string): void {
   let url: URL;
@@ -95,10 +94,14 @@ function assertTargetAllowed(baseUrl: string): void {
     throw new TargetRejectedError('Only http and https Ollama URLs are allowed.');
   }
 
+  if (url.username || url.password || url.search || url.hash) {
+    throw new TargetRejectedError('Ollama URLs must not contain credentials, queries, or fragments.');
+  }
+
   const host = url.hostname.toLowerCase();
 
-  // Explicit hostname allow-list (cloud + operator-configured host).
-  if (allowedHostnames().has(host)) return;
+  // Only cloud and operator-configured origins are approved.
+  if (allowedOrigins().has(url.origin)) return;
 
   // Block obvious internal hostnames and any private/loopback IP literal.
   if (host === 'localhost' || host.endsWith('.localhost')) {
@@ -107,6 +110,7 @@ function assertTargetAllowed(baseUrl: string): void {
   if (isBlockedIp(host)) {
     throw new TargetRejectedError('Refusing to proxy to an internal or reserved address.');
   }
+  throw new TargetRejectedError('Ollama server origin is not approved.');
 }
 
 /**
@@ -124,6 +128,7 @@ export function registerOllamaProxy(app: Express) {
       const { baseUrl, headers } = resolveTarget(req);
       const response = await fetch(`${baseUrl}/api/tags`, {
         headers,
+        redirect: 'error',
         signal: AbortSignal.timeout(15_000),
       });
 
@@ -151,6 +156,7 @@ export function registerOllamaProxy(app: Express) {
 
       const response = await fetch(`${baseUrl}/api/chat`, {
         method: 'POST',
+        redirect: 'error',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT),
@@ -180,6 +186,7 @@ export function registerOllamaProxy(app: Express) {
 
       const response = await fetch(`${baseUrl}/api/chat`, {
         method: 'POST',
+        redirect: 'error',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
@@ -222,7 +229,7 @@ export function registerOllamaProxy(app: Express) {
             res.write(typeof chunk === 'string' ? chunk : Buffer.from(chunk));
           }
         } catch {
-          // Client disconnected or upstream error — just end
+          // Client disconnected or upstream error; just end
         }
       } finally {
         res.end();
@@ -234,11 +241,11 @@ export function registerOllamaProxy(app: Express) {
     }
   });
 
-  // Server config — tells the frontend if a server-side API key is configured
+  // Server config: tells the frontend if a server-side API key is configured
   app.get('/api/ollama/config', (_req: Request, res: Response) => {
     const keyId = process.env.OLLAMA_KEY_ID || '';
     const keySecret = process.env.OLLAMA_KEY_SECRET || '';
-    const hasKey = (keyId && keySecret) || (process.env.OLLAMA_API_KEY || '').length > 10;
+    const hasKey = Boolean(keyId && keySecret) || (process.env.OLLAMA_API_KEY || '').length > 10;
     res.json({
       hasServerKey: hasKey,
       defaultMode: hasKey ? 'cloud' : 'local',
@@ -252,7 +259,7 @@ export function registerOllamaProxy(app: Express) {
     try {
       ({ baseUrl, headers } = resolveTarget(req));
     } catch (err) {
-      // Rejected target (SSRF guard) or malformed URL — report as not connected
+      // Rejected target (SSRF guard) or malformed URL; report as not connected
       // rather than re-resolving (which would re-throw).
       handleProxyError(err, res);
       return;
@@ -261,6 +268,7 @@ export function registerOllamaProxy(app: Express) {
     try {
       const response = await fetch(`${baseUrl}/api/tags`, {
         headers,
+        redirect: 'error',
         signal: AbortSignal.timeout(8_000),
       });
 
@@ -291,7 +299,6 @@ function resolveTarget(req: Request): { baseUrl: string; headers: Record<string,
   const keyId = process.env.OLLAMA_KEY_ID || '';
   const keySecret = process.env.OLLAMA_KEY_SECRET || '';
   const serverKey = keyId && keySecret ? `${keyId}.${keySecret}` : (process.env.OLLAMA_API_KEY || '');
-  const apiKey = clientKey || serverKey;
 
   let baseUrl: string;
   if (!rawUrl || rawUrl === 'cloud' || rawUrl === OLLAMA_CLOUD_URL) {
@@ -299,9 +306,15 @@ function resolveTarget(req: Request): { baseUrl: string; headers: Record<string,
     baseUrl = OLLAMA_CLOUD_URL;
   } else {
     baseUrl = rawUrl.replace(/\/$/, '');
-    // A client-supplied target must pass the SSRF allow-list before use.
-    assertTargetAllowed(baseUrl);
   }
+  assertTargetAllowed(baseUrl);
+  baseUrl = new URL(baseUrl).toString().replace(/\/$/, '');
+
+  // Bind server credentials to the configured upstream, defaulting to cloud.
+  const credentialOrigin = configuredOrigin(
+    process.env.OLLAMA_URL || process.env.OLLAMA_HOST || OLLAMA_CLOUD_URL,
+  );
+  const apiKey = clientKey || (new URL(baseUrl).origin === credentialOrigin ? serverKey : '');
 
   const headers: Record<string, string> = {};
   if (apiKey) {

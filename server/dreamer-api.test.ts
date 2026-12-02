@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-describe("dr.eamer.dev API key validation", () => {
+describe.runIf(process.env.RUN_INTEGRATION_TESTS === '1')("dr.eamer.dev API key validation", () => {
   it("should authenticate successfully with the DREAMER_API_KEY", async () => {
     const apiKey = process.env.DREAMER_API_KEY;
     expect(apiKey).toBeTruthy();
