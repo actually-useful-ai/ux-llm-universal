@@ -154,8 +154,8 @@ export default function AppShell({ children }: Props) {
       {/* Main Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <header className="flex items-center justify-between px-4 py-3 border-b border-border/30 bg-background/60 backdrop-blur-md shrink-0 z-10">
-          <div className="flex items-center gap-2">
+        <header className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 px-4 py-3 border-b border-border/30 bg-background/60 backdrop-blur-md shrink-0 z-10">
+          <div className="flex items-center gap-2 min-w-0">
             {/* Mobile menu */}
             <Button
               variant="ghost"
@@ -191,46 +191,47 @@ export default function AppShell({ children }: Props) {
               {pageTitle}
             </span>
 
-            {/* Provider + Model selectors — only on Converse */}
-            {isConverse && (
-              <>
-                {providers.length > 0 && (
-                  <Select value={settings.provider || 'ollama'} onValueChange={handleProviderChange}>
-                    <SelectTrigger className="h-8 text-sm border-border/60 bg-transparent min-w-0 w-auto max-w-[150px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {providers.map(p => (
-                        <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-
-                {providerModels.length > 0 ? (
-                  <Select
-                    value={settings.defaultModel}
-                    onValueChange={v => updateSettings({ defaultModel: v })}
-                  >
-                    <SelectTrigger className="h-8 text-sm border-border/60 bg-transparent min-w-0 w-auto max-w-[180px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {providerModels.map(m => (
-                        <SelectItem key={m} value={m}>{m}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <span className="text-xs text-muted-foreground px-1 truncate max-w-[140px]">
-                    {settings.defaultModel}
-                  </span>
-                )}
-              </>
-            )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          {/* Provider + Model selectors, only on Converse. Below lg they take a full-width second row */}
+          {isConverse && (
+            <div className="order-last flex basis-full items-center gap-2 pt-2 min-w-0 lg:order-none lg:basis-auto lg:pt-0 lg:mr-auto">
+              {providers.length > 0 && (
+                <Select value={settings.provider || 'ollama'} onValueChange={handleProviderChange}>
+                  <SelectTrigger className="h-8 text-sm border-border/60 bg-transparent min-w-0 flex-1 lg:flex-none lg:w-auto lg:max-w-[260px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providers.map(p => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {providerModels.length > 0 ? (
+                <Select
+                  value={settings.defaultModel}
+                  onValueChange={v => updateSettings({ defaultModel: v })}
+                >
+                  <SelectTrigger className="h-8 text-sm border-border/60 bg-transparent min-w-0 flex-1 lg:flex-none lg:w-auto lg:max-w-[260px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providerModels.map(m => (
+                      <SelectItem key={m} value={m}>{m}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="text-xs text-muted-foreground px-1 truncate min-w-0 lg:max-w-[260px]">
+                  {settings.defaultModel}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 ml-auto">
             {isOllama && isConverse && <ConnectionStatus />}
 
             {/* Cmd+K search */}
