@@ -36,6 +36,24 @@ describe("public guard", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it.each(["/api/trpc/auth.me", "/api/trpc/auth.me,artifacts.list"])("lets the read-only call %s through", path => {
+    const { req, res, next } = exchange(path);
+    publicGuardPre(req, res, next);
+    expect(next).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    "/api/trpc/auth.me,xaiGen.list",
+    "/api/trpc/auth.me%2CxaiGen.list",
+    "/api/trpc/auth.me%2cbatch.list",
+    "/api/trpc/auth.me/xaiGen.list",
+  ])("refuses %s, which names a procedure outside the read-only set", path => {
+    const { req, res, next } = exchange(path);
+    publicGuardPre(req, res, next);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("passes non-API paths through both guards", () => {
     const { req, res, next } = exchange("/assets/app.js");
     publicGuardPre(req, res, () => publicGuardBody(req, res, next));

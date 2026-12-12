@@ -146,6 +146,9 @@ const PG_TRPC_READ = new Set([
 function trpcAllowed(req: Request): boolean {
   if (req.method !== "GET") return false;
   const tail = req.path.replace(/^.*\/api\/trpc\//, "");
+  // tRPC decodes the path before splitting a batch, so an encoded comma would hide a
+  // second procedure from the check below. The page only sends plain names.
+  if (!/^[A-Za-z0-9_.,]+$/.test(tail)) return false;
   return tail.split(",").every(seg => PG_TRPC_READ.has(seg.split(".")[0].trim()));
 }
 
