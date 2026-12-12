@@ -402,6 +402,7 @@ function buildOpenAIBody(
   if (tools && tools.length > 0) {
     body.tools = tools;
     body.tool_choice = 'auto';
+    if (usesGpt5Parameters && /^gpt-5\.[1-9]/.test(model)) body.reasoning_effort = 'none';
   }
   // GPT-5-class chat models use max_completion_tokens and only accept the
   // default temperature. Keep the legacy OpenAI-compatible shape for xAI,
@@ -515,6 +516,14 @@ async function streamOpenAICompatible(
   }
 }
 
+function anthropicAcceptsTemperature(model: string): boolean {
+  const match = /^claude-(?:(?:opus|sonnet|haiku)-)?(\d+)(?:-(\d+))?/.exec(String(model || ''));
+  if (!match) return false;
+  const major = Number(match[1]);
+  const minor = match[2] && match[2].length < 3 ? Number(match[2]) : 0;
+  return major < 4 || (major === 4 && minor <= 6);
+}
+
 // Stream Anthropic response (different format)
 async function streamAnthropic(
   key: string,
@@ -560,7 +569,7 @@ async function streamAnthropic(
   };
   if (systemPrompt) body.system = systemPrompt;
   if (anthropicTools && anthropicTools.length > 0) body.tools = anthropicTools;
-  if (temperature !== undefined) body.temperature = temperature;
+  if (temperature !== undefined && anthropicAcceptsTemperature(model)) body.temperature = temperature;
 
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',

@@ -1,5 +1,17 @@
 # Canonical `/io/chat` Migration Status
 
+## Public server port
+
+In `server/_core/index.ts`,
+`server/public-guard.ts` restricts API access before body parsing and rewrites
+chat after both parsers, before throttling. The public page uses one local
+model. The broader feature list below describes the underlying app.
+`server/ollama-proxy.ts` limits server key forwarding to configured hosts and
+Ollama Cloud. `server/dreamer-proxy.ts` applies the provider parameter fixes.
+
+The `public-20261208` bundle added `dist/public/assets/ai-avatar.png`.
+The file is absent from `client/`, so it was not ported.
+
 ## Goal
 
 `ux-glm-chat` is the canonical app for the `dr.eamer.dev/io/chat/*` surface. The migration goal is to absorb the user-facing functionality that previously lived across:
