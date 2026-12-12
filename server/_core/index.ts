@@ -12,6 +12,7 @@ import { registerPublicArtifactProxy } from "../public-artifact-proxy";
 import { registerXaiUtilityProxy } from "../xai-utility-proxy";
 import { registerDownloadProxy } from "../download-proxy";
 import { registerXaiChatStream } from "../xai-chat-stream";
+import { publicGuardPre, publicGuardBody } from "../public-guard";
 import {
   generationThrottle,
   perIpRateLimit,
@@ -44,9 +45,11 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  app.use(publicGuardPre);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.use(publicGuardBody);
   // Abuse throttling for public generation endpoints (per-IP rate limit +
   // global concurrency cap). Mounted before the proxies so it guards them.
   app.use(generationThrottle);

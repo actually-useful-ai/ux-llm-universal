@@ -238,7 +238,7 @@ export function registerOllamaProxy(app: Express) {
   app.get('/api/ollama/config', (_req: Request, res: Response) => {
     const keyId = process.env.OLLAMA_KEY_ID || '';
     const keySecret = process.env.OLLAMA_KEY_SECRET || '';
-    const hasKey = (keyId && keySecret) || (process.env.OLLAMA_API_KEY || '').length > 10;
+    const hasKey = Boolean(keyId && keySecret) || (process.env.OLLAMA_API_KEY || '').length > 10;
     res.json({
       hasServerKey: hasKey,
       defaultMode: hasKey ? 'cloud' : 'local',
@@ -291,7 +291,6 @@ function resolveTarget(req: Request): { baseUrl: string; headers: Record<string,
   const keyId = process.env.OLLAMA_KEY_ID || '';
   const keySecret = process.env.OLLAMA_KEY_SECRET || '';
   const serverKey = keyId && keySecret ? `${keyId}.${keySecret}` : (process.env.OLLAMA_API_KEY || '');
-  const apiKey = clientKey || serverKey;
 
   let baseUrl: string;
   if (!rawUrl || rawUrl === 'cloud' || rawUrl === OLLAMA_CLOUD_URL) {
@@ -303,6 +302,8 @@ function resolveTarget(req: Request): { baseUrl: string; headers: Record<string,
     assertTargetAllowed(baseUrl);
   }
 
+  const operatorHost = allowedHostnames().has(new URL(baseUrl).hostname.toLowerCase());
+  const apiKey = clientKey || (operatorHost ? serverKey : '');
   const headers: Record<string, string> = {};
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey}`;
