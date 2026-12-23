@@ -38,7 +38,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { stripEmoji } from '@/lib/emoji-replace';
 import RichEmbed, { extractUrls } from '@/components/RichEmbed';
 
-const AI_AVATAR_URL = '/images/ai-avatar.png';
+const AI_AVATAR_URL = import.meta.env.VITE_IO_HOSTED === 'true' ? '/io/shared/icons/chat.svg' : '/images/ai-avatar.png';
 
 // --- Tool metadata: icons, labels, and result formatters ---
 

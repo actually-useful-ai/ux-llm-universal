@@ -20,6 +20,13 @@ function exchange(path: string, body?: unknown) {
 }
 
 describe("public guard", () => {
+  it("reports the deployed model family", () => {
+    const { req, res, next } = exchange("/api/ollama/tags");
+    publicGuardPre(req, res, next);
+    const model = process.env.PUBLIC_CHAT_MODEL || "gemma4:12b-mlx";
+    expect(res.json).toHaveBeenCalledWith({models: [{ name: model, model, details: {family: model.split(":")[0]} }]});
+  });
+
   it("returns the empty tools catalog", () => {
     const { req, res, next } = exchange("/api/tools");
     publicGuardPre(req, res, next);

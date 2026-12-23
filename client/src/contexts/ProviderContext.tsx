@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // Provider Context — Provider/model discovery and connection state
 // Extracted from ChatContext for focused state management
@@ -51,7 +52,7 @@ interface ProviderContextType {
 const ProviderContext = createContext<ProviderContextType | undefined>(undefined);
 
 export function ProviderProvider({ children }: { children: React.ReactNode }) {
-  const { settings } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const [state, dispatch] = useReducer(providerReducer, {
     providers: [],
     models: [],
@@ -71,10 +72,11 @@ export function ProviderProvider({ children }: { children: React.ReactNode }) {
     try {
       const models = await ollamaClient.listModels();
       dispatch({ type: 'SET_MODELS', payload: models });
+      if (hosted && models.length) updateSettings({defaultModel: models[0].name});
     } catch {
       dispatch({ type: 'SET_MODELS', payload: [] });
     }
-  }, []);
+  }, [updateSettings]);
 
   const refreshProviders = useCallback(async () => {
     try {

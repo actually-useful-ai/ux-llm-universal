@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // Contextual Sidebar — Route-aware nav rail + dynamic body
 // Top: 5 fixed nav items (Converse, Create, Research, Evaluate, Gallery)
@@ -23,7 +24,10 @@ interface Props {
   collapsed?: boolean;
 }
 
-const NAV_ITEMS = [
+const NAV_ITEMS = hosted ? [
+  {path: '/', label: 'Universal Chat', icon: MessageCircle},
+  {path: '/describe', label: 'Describe an image', icon: Image},
+] : [
   { path: '/', label: 'Converse', icon: MessageCircle },
   { path: '/create', label: 'Create', icon: Sparkles },
   { path: '/voice', label: 'Voice', icon: Mic },
@@ -140,6 +144,11 @@ export default function ContextualSidebar({ onClose, collapsed }: Props) {
 
         <Separator className="my-2 bg-sidebar-border" />
 
+        {hosted ? <div className="grid gap-1 px-3 py-2 text-sm text-muted-foreground">
+          <a className="hover:underline py-1" href="/io/slate/">Slate · other providers ↗</a>
+          <a className="hover:underline py-1" href="/io/orchestrator/">Orchestrator ↗</a>
+          <a className="hover:underline py-1" href="/io/">All IO tools ↗</a>
+        </div> : <>
         {/* Gallery — below separator */}
         <button
           onClick={() => handleNav(GALLERY_NAV.path)}
@@ -198,6 +207,7 @@ export default function ContextualSidebar({ onClose, collapsed }: Props) {
             })}
           </>
         )}
+        </>}
       </div>
 
       <Separator className="bg-sidebar-border" />
@@ -206,7 +216,7 @@ export default function ContextualSidebar({ onClose, collapsed }: Props) {
       <ScrollArea className="flex-1">
         <div className="p-2">
           {/* Converse route — conversation history */}
-          {(location === '/' || location === '') && (
+          {(hosted || location === '/' || location === '') && (
             <>
               <div className="flex items-center justify-between px-3 py-1.5 mb-1">
                 <span className="eyebrow">Conversations</span>

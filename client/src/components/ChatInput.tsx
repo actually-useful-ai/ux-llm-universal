@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // ChatInput — Message input with send, stop, and attachments
 // Design: Warm Companion — large, inviting input area
@@ -15,6 +16,7 @@ export default function ChatInput() {
   const { themeName } = useTheme();
   const [input, setInput] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [fileError, setFileError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +47,7 @@ export default function ChatInput() {
     sendMessage(trimmed, images.length > 0 ? images : undefined);
     setInput('');
     setImages([]);
+    setFileError('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
       textareaRef.current.focus();
@@ -59,12 +62,17 @@ export default function ChatInput() {
   };
 
   const processFiles = (files: FileList | File[]) => {
+    setFileError('');
+    if (hosted && (files.length !== 1 || files[0].size > 2800000 || !/^image\/(png|jpeg|webp)$/.test(files[0].type))) {
+      setFileError('Choose one JPEG, PNG or WebP up to 2.8 MB.');
+      return;
+    }
     Array.from(files).forEach(file => {
       if (!file.type.startsWith('image/')) return;
       const reader = new FileReader();
       reader.onload = () => {
         const base64 = (reader.result as string).split(',')[1];
-        setImages(prev => [...prev, base64]);
+        setImages(prev => hosted ? [base64] : [...prev, base64]);
       };
       reader.readAsDataURL(file);
     });
@@ -162,6 +170,7 @@ export default function ChatInput() {
           </div>
         )}
 
+        {fileError && <p role="alert">{fileError}</p>}
         {/* Input area */}
         <div className="flex items-end gap-2">
           {/* Attachment button */}
@@ -178,7 +187,7 @@ export default function ChatInput() {
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            multiple
+            multiple={!hosted}
             className="hidden"
             onChange={handleImageUpload}
           />
@@ -193,11 +202,11 @@ export default function ChatInput() {
               placeholder={
                 state.isConnected
                   ? 'Type your message... (/ to focus)'
-                  : 'Connect to Ollama to start chatting...'
+                  : hosted ? 'Waiting for io…' : 'Connect to Ollama to start chatting...'
               }
               disabled={!state.isConnected && !isGenerating}
               rows={1}
-              className="w-full resize-none border border-border bg-card px-4 py-3 text-[15px] placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed rounded-xl"
+              className="w-full resize-none border border-border bg-card px-4 py-3 text-[15px] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed rounded-xl"
               style={{ maxHeight: '200px' }}
             />
           </div>
@@ -228,8 +237,8 @@ export default function ChatInput() {
 
         {/* Helper text */}
         <div className="flex items-center justify-center gap-3 mt-2">
-          <p className="text-[11px] text-muted-foreground/40">
-            Enter to send · Shift+Enter for new line · Drag & drop images
+          <p className="text-xs text-muted-foreground">
+            Enter to send · Shift+Enter for new line · {hosted ? 'One image per turn' : 'Drag & drop images'}
           </p>
         </div>
       </div>

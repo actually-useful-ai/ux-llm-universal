@@ -263,3 +263,9 @@ Highest-value remaining consolidation work:
 ## Related
 
 - [Live app](https://dr.eamer.dev/io/chat/)
+
+### Hosted IO chat
+
+Build the public client with `VITE_IO_HOSTED=true pnpm exec vite build`. The hosted shell uses the public gateway model and provides image description, transcription and alt text at `/io/chat/describe`. This page keeps the selected image and response in memory during the visit. It does not import Studio history. Use the normal chat for saved conversations.
+
+The build flag controls the interface only. Keep the server public guard enabled and configure `PUBLIC_CHAT_MODEL` to match the deployed gateway. Test the guard with `pnpm exec vitest run server/public-guard.test.ts`. Check both routes through the reverse proxy after a release.

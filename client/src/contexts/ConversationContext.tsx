@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // Conversation Context — Conversation & message state + streaming
 // Refactored from ChatContext — uses ProviderContext, SettingsContext, ToolContext
@@ -292,10 +293,12 @@ export function ConversationProvider({ children }: { children: React.ReactNode }
       apiMessages.push({ role: 'system', content: sysPrompt });
     }
 
+    // The hosted API accepts one image. Keep the most recent attachment.
+    const latest = hosted ? [...allMessages].reverse().find(m => m.images?.length) : undefined;
     for (const m of allMessages) {
       if (m.role === 'system') continue;
       const apiMsg: Record<string, unknown> = { role: m.role, content: m.content };
-      if (m.images?.length) apiMsg.images = m.images;
+      if (m.images?.length && (!hosted || m === latest)) apiMsg.images = hosted ? m.images.slice(-1) : m.images;
       if (m.toolCalls?.length) apiMsg.tool_calls = m.toolCalls;
       if (m.toolName) apiMsg.tool_name = m.toolName;
       apiMessages.push(apiMsg as { role: string; content: string; images?: string[]; tool_calls?: ToolCall[]; tool_name?: string });

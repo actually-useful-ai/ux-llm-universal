@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // EmptyState — Welcome screen for new conversations
 // Design: Warm Companion — inviting, with suggested prompts
@@ -49,15 +50,15 @@ export default function EmptyState() {
   };
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
+    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center px-4 py-6">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="text-center max-w-lg"
+        className="text-center max-w-lg my-auto"
       >
         {/* Icon — theme-aware gradient */}
-        <div className={`w-16 h-16 mx-auto mb-6 rounded-2xl flex items-center justify-center shadow-lg ${
+        <div className={`w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center shadow-lg ${
           themeName === 'nebula' ? 'bg-gradient-to-br from-indigo-500 to-purple-600'
           : themeName === 'slate' ? 'bg-gradient-to-br from-teal-600 to-cyan-700'
           : 'bg-gradient-to-br from-amber-600 to-orange-700'
@@ -66,14 +67,13 @@ export default function EmptyState() {
         </div>
 
         {/* Welcome text */}
-        <p className="eyebrow mb-2">NEW CONVERSATION</p>
+        <p className="eyebrow mb-2">{hosted ? 'UNIVERSAL CHAT' : 'NEW CONVERSATION'}</p>
         <h1 className="text-2xl font-bold text-foreground mb-2">
-          Hi there! How can I help?
+          What can I help with?
         </h1>
-        <p className="text-muted-foreground text-base mb-8">
-          Powered by{' '}
-          <span className="font-semibold text-primary">{state.settings.defaultModel}</span>.
-          Ask me anything or try one of these ideas:
+        <p className="text-muted-foreground text-base mb-5">
+          {hosted ? 'Ask a question or attach an image. This browser saves your conversations.' :
+            <>Powered by <strong>{state.settings.defaultModel}</strong>. Try one of these ideas.</>}
         </p>
 
         {/* Suggestion cards */}
@@ -95,7 +95,7 @@ export default function EmptyState() {
                 <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
                   {s.label}
                 </p>
-                <p className="text-xs text-muted-foreground/70 line-clamp-2 mt-0.5">
+                <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
                   {s.prompt}
                 </p>
               </div>
@@ -113,13 +113,13 @@ export default function EmptyState() {
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
               <span className="font-medium">
-                {state.settings.connectionMode === 'cloud'
+                {hosted ? 'Waiting for the local model. This page reconnects automatically.' : state.settings.connectionMode === 'cloud'
                   ? 'Not connected. Add your API key in Settings.'
                   : 'Not connected to Ollama. Check Settings.'
                 }
               </span>
             </div>
-            {state.settings.connectionMode === 'cloud' && (
+            {!hosted && state.settings.connectionMode === 'cloud' && (
               <p className="text-xs text-amber-500/70 dark:text-amber-400/60 text-center">
                 API keys are configured server-side in .env
               </p>

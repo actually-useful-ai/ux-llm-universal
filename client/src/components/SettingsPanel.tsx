@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // SettingsPanel — Provider + model selection, generation config
 // API keys are server-side only (.env) — none in UI
@@ -141,6 +142,7 @@ export default function SettingsPanel() {
         <div className="p-4">
           <Accordion type="multiple" defaultValue={defaultOpen}>
 
+            {!hosted && <>
             {/* Provider Selection */}
             <AccordionItem value="provider">
               <AccordionTrigger className="no-underline hover:no-underline">
@@ -380,6 +382,7 @@ export default function SettingsPanel() {
               </AccordionContent>
             </AccordionItem>
 
+            </>}
             {/* Appearance — always visible, open by default */}
             <AccordionItem value="appearance">
               <AccordionTrigger className="no-underline hover:no-underline">
@@ -528,7 +531,7 @@ export default function SettingsPanel() {
                             value={[settings.maxTokens]}
                             onValueChange={([v]) => updateSetting('maxTokens', v)}
                             min={256}
-                            max={16384}
+                            max={hosted ? 1024 : 16384}
                             step={256}
                             className="w-full"
                           />
@@ -560,6 +563,7 @@ export default function SettingsPanel() {
                           />
                         </div>
 
+                        {!hosted && <>
                         <div className="flex items-center justify-between">
                           <div className="flex-1">
                             <Label className="text-sm font-medium">Tool Use</Label>
@@ -587,6 +591,7 @@ export default function SettingsPanel() {
                             />
                           </div>
                         )}
+                        </>}
                       </div>
                     </div>
                   </div>

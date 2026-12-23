@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // Command Palette — Cmd+K universal search/navigate/action
 // Uses shadcn Command component (cmdk)
@@ -47,11 +48,16 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
         <CommandGroup heading="Navigate">
           <CommandItem onSelect={() => runCommand(() => navigate('/'))}>
             <MessageCircle className="w-4 h-4" />
-            <span>Go to Converse</span>
+            <span>{hosted ? 'Universal Chat' : 'Go to Converse'}</span>
             <CommandShortcut>
               <ArrowRight className="w-3 h-3" />
             </CommandShortcut>
           </CommandItem>
+          {hosted ? (
+            <CommandItem onSelect={() => runCommand(() => navigate('/describe'))}>
+              <Image className="w-4 h-4" />Describe an image
+            </CommandItem>
+          ) : <>
           <CommandItem onSelect={() => runCommand(() => navigate('/create'))}>
             <Sparkles className="w-4 h-4" />
             <span>Go to Create</span>
@@ -129,6 +135,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
             <Key className="w-4 h-4" />
             <span>Go to API Key</span>
           </CommandItem>
+          </>}
         </CommandGroup>
 
         <CommandSeparator />
@@ -143,10 +150,10 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
             <span>New Chat</span>
             <CommandShortcut>Ctrl+N</CommandShortcut>
           </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => navigate('/create'))}>
+          {!hosted && <CommandItem onSelect={() => runCommand(() => navigate('/create'))}>
             <Sparkles className="w-4 h-4" />
             <span>Generate Image</span>
-          </CommandItem>
+          </CommandItem>}
         </CommandGroup>
 
         {/* Recent Conversations */}

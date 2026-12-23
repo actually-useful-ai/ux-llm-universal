@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 import { lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,6 +17,7 @@ import AppShell from "./components/AppShell";
 
 // Lazy-loaded pages
 const ConversePage = lazy(() => import("./pages/ConversePage"));
+const DescribePage = lazy(() => import("./pages/DescribePage"));
 const CreatePage = lazy(() => import("./pages/CreatePage"));
 const EvaluatePage = lazy(() => import("./pages/EvaluatePage"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
@@ -57,6 +59,7 @@ function AppRouter() {
         <Suspense fallback={<PageFallback />}>
           <Switch>
             <Route path="/" component={ConversePage} />
+            {hosted && <Route path="/describe" component={DescribePage} />}
             <Route path="/create" component={CreatePage} />
             <Route path="/research" component={ResearchToolsPage} />
             <Route path="/research/tools" component={ResearchToolsPage} />

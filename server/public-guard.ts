@@ -190,7 +190,7 @@ export function publicGuardPre(req: Request, res: Response, next: NextFunction) 
   }
   if (path === "/api/ollama/tags") {
     return res.json({
-      models: [{ name: PG_MODEL, model: PG_MODEL, details: { family: "gemma4" } }],
+      models: [{ name: PG_MODEL, model: PG_MODEL, details: { family: PG_MODEL.split(":")[0] } }],
     });
   }
   if (path === "/api/ollama/health") {

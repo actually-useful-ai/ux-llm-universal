@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // AppShell — Shared layout: sidebar rail + header + content area
 // Manages sidebar state (desktop collapsible + mobile sheet)
@@ -34,7 +35,8 @@ import CommandPalette from './CommandPalette';
 import type { AppSettings } from '@/lib/types';
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'Converse',
+  '/': hosted ? 'Universal Chat' : 'Converse',
+  '/describe': 'Describe an image',
   '/create': 'Create',
   '/voice': 'Live Voice',
   '/research': 'Research Tools',
@@ -63,7 +65,7 @@ interface Props {
 }
 
 export default function AppShell({ children }: Props) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const { themeName } = useTheme();
   const { settings, updateSettings, settingsOpen, setSettingsOpen } = useSettings();
   const { providers, models, isConnected } = useProviders();
@@ -115,14 +117,15 @@ export default function AppShell({ children }: Props) {
   };
 
   const handleNewAction = () => {
-    if (isConverse) {
+    if (isConverse || hosted) {
+      if (!isConverse) navigate('/');
       createConversation();
     }
     // Other routes will have their own "new" actions
   };
 
   return (
-    <div className={`h-screen flex overflow-hidden bg-background ${
+    <div className={`h-dvh flex overflow-hidden bg-background ${
       themeName === 'lumen' ? '' : 'ambient-bg'
     }`}>
       {/* Desktop Sidebar */}
@@ -160,7 +163,7 @@ export default function AppShell({ children }: Props) {
             <Button
               variant="ghost"
               size="sm"
-              className="md:hidden h-9 w-9 p-0 rounded-full"
+              aria-label="Open navigation" className="md:hidden h-9 w-9 p-0 rounded-full"
               onClick={() => setSidebarOpen(true)}
             >
               <Menu className="w-5 h-5" />
@@ -194,7 +197,14 @@ export default function AppShell({ children }: Props) {
           </div>
 
           {/* Provider + Model selectors, only on Converse. Below lg they take a full-width second row */}
-          {isConverse && (
+          {hosted ? (
+            <div className="order-last flex basis-full items-center justify-between gap-2 pt-2 text-sm lg:order-none lg:basis-auto lg:pt-0 lg:mr-auto min-w-0">
+              <span className="truncate text-muted-foreground">{models[0]?.name || 'Local model on io'}</span>
+              <Button variant="outline" size="sm" onClick={()=>navigate(isConverse ? '/describe' : '/')}>
+                {isConverse ? 'Describe an image' : 'Back to chat'}
+              </Button>
+            </div>
+          ) : isConverse && (
             <div className="order-last flex basis-full items-center gap-2 pt-2 min-w-0 lg:order-none lg:basis-auto lg:pt-0 lg:mr-auto">
               {providers.length > 0 && (
                 <Select value={settings.provider || 'ollama'} onValueChange={handleProviderChange}>

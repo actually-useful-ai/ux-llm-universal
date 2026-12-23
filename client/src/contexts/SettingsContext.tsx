@@ -1,3 +1,4 @@
+import { hosted } from '@/lib/hosted';
 // ============================================================
 // Settings Context — App settings with localStorage persistence
 // Extracted from ChatContext for focused state management
@@ -46,7 +47,11 @@ interface SettingsContextType {
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const saved = loadSettings();
+    return hosted ? {...saved, provider: 'ollama', connectionMode: 'cloud', defaultModel: '',
+      enableTools: false, enableThinking: false, maxTokens: Math.min(1024, saved.maxTokens)} : saved;
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const updateSettings = useCallback((updates: Partial<AppSettings>) => {
