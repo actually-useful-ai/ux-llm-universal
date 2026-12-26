@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# File Purpose: Build and deploy a reviewed Universal Chat revision to drummer.
+# File Purpose: Build and deploy a reviewed Universal Chat revision to your application host.
 # Primary Functions: Build one commit, install its full lockfile, externalize uploads, and atomically activate it.
 # Inputs/Outputs: Accepts a Git ref; updates immutable release/current/previous links and validates public routes.
 
 set -euo pipefail
 
-remote="${UNIVERSAL_CHAT_REMOTE:-drummer}"
+remote="${UNIVERSAL_CHAT_REMOTE:?Set the remote SSH destination}"
 ref="${1:-main}"
-release_root="${UNIVERSAL_CHAT_RELEASE_ROOT:-/home/coolhand/deploy/ux-llm-universal}"
+release_root="${UNIVERSAL_CHAT_RELEASE_ROOT:-/srv/ux-llm-universal}"
 sha="$(git rev-parse --verify "${ref}^{commit}")"
 build_root="$(mktemp -d "${TMPDIR:-/tmp}/ux-universal-deploy.XXXXXX")"
 
@@ -26,7 +26,7 @@ git archive "$sha" | tar -x -C "$build_root"
 )
 
 release_dir="$release_root/releases/$sha"
-ssh "$remote" "install -d -m 755 '$release_root/releases' '$release_dir' /home/coolhand/state/ux-llm-universal/uploads"
+ssh "$remote" "install -d -m 755 '$release_root/releases' '$release_dir' /var/lib/ux-llm-universal/uploads"
 rsync -a --delete \
   "$build_root/dist" \
   "$build_root/deploy" \
@@ -49,7 +49,7 @@ cd "$release_dir"
 # The bundled server imports Vite's static helper, so the full lockfile is
 # required at runtime even though most dev tooling is build-only.
 pnpm install --frozen-lockfile
-ln -sfn /home/coolhand/state/ux-llm-universal/uploads "$release_dir/uploads"
+ln -sfn /var/lib/ux-llm-universal/uploads "$release_dir/uploads"
 
 find "$release_dir" -type f -exec chmod a-w {} +
 find "$release_dir" -type d -exec chmod a-w {} +

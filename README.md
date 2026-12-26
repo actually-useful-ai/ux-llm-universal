@@ -147,14 +147,14 @@ Recovery verification completed July 10, 2026:
 
 ## Production deployment
 
-Drummer serves write-protected releases from:
+The example service serves write-protected releases from:
 
 ```text
-/home/coolhand/deploy/ux-llm-universal/releases/<commit>
-/home/coolhand/deploy/ux-llm-universal/current
+/srv/ux-llm-universal/releases/<commit>
+/srv/ux-llm-universal/current
 ```
 
-Mutable uploads live at `/home/coolhand/state/ux-llm-universal/uploads`.
+Mutable uploads live at `/var/lib/ux-llm-universal/uploads`.
 Provider configuration remains outside releases under
 `/etc/dreamer/ux-llm-universal.env`.
 
@@ -263,3 +263,11 @@ Highest-value remaining consolidation work:
 ## Related
 
 - [Live app](https://dr.eamer.dev/io/chat/)
+
+### Service setup
+
+The example unit runs as `ux-llm-universal`. Create the service account and group
+before installation. Set `UNIVERSAL_CHAT_REMOTE` to the SSH destination. Give the
+deployment account write access to `/srv/ux-llm-universal` and the service account
+read access to releases. If you override `UNIVERSAL_CHAT_RELEASE_ROOT`, update the
+unit to match. Give both accounts access to `/var/lib/ux-llm-universal/uploads` for persistent uploads.

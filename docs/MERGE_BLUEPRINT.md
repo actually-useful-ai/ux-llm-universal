@@ -6,8 +6,8 @@ into one universal app. Produced 2026-06-09 from a full read of both repos. Comp
 
 ## Conventions
 
-- `glm` = `/home/coolhand/projects/ux-glm-chat` (the BASE — universal evolves in place here)
-- `media` = `/home/coolhand/projects/ux-llm-media` (the donor)
+- `glm` = `~/projects/ux-glm-chat` (the BASE — universal evolves in place here)
+- `media` = `~/projects/ux-llm-media` (the donor)
 - Both live until Stage 6 cutover. Production deploy is glm built in place; `servers/geepers-chat`
   is a symlink to the glm dir; sm key `geepers-chat`.
 

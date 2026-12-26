@@ -1,6 +1,6 @@
 // ============================================================
 // persist-media — download generated media from a provider's
-// temporary URL and save it under /home/coolhand/data/generated/
+// temporary URL and save it under the configured media directory
 // so we own the durable URL. Single-user system; served by
 // Caddy at /generated/* with immutable cache headers.
 // ============================================================
@@ -8,9 +8,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { homedir } from "node:os";
 
 const GENERATED_ROOT =
-  process.env.GENERATED_ROOT || "/home/coolhand/data/generated";
+  process.env.GENERATED_ROOT || path.join(homedir(), "data", "generated");
 const PUBLIC_PREFIX =
   process.env.GENERATED_PUBLIC_PREFIX || "/generated";
 // Videos can be 50MB+; allow a generous timeout.

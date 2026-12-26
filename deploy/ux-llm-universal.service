@@ -8,12 +8,12 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=coolhand
-Group=coolhand
-WorkingDirectory=/home/coolhand/deploy/ux-llm-universal/current
+User=ux-llm-universal
+Group=ux-llm-universal
+WorkingDirectory=/srv/ux-llm-universal/current
 EnvironmentFile=-/etc/dreamer/secrets.env
 EnvironmentFile=/etc/dreamer/ux-llm-universal.env
-ExecStart=/usr/bin/node /home/coolhand/deploy/ux-llm-universal/current/dist/index.js
+ExecStart=/usr/bin/node /srv/ux-llm-universal/current/dist/index.js
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

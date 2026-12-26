@@ -121,7 +121,7 @@ git commit -m "chore: rename package ollama-chat -> ux-llm-universal (localStora
 
 - [ ] **Step 1: Read the donor usage**
 
-Read `/home/coolhand/projects/_archive-ux-llm-media/client/src/pages/VideoEditPage.tsx` lines ~460-495 (ComparisonSlider usage) and `client/src/components/ComparisonSlider.tsx` (props contract) before editing.
+Read `~/projects/_archive-ux-llm-media/client/src/pages/VideoEditPage.tsx` lines ~460-495 (ComparisonSlider usage) and `client/src/components/ComparisonSlider.tsx` (props contract) before editing.
 
 - [ ] **Step 2: Replace the grid comparison with the slider**
 
