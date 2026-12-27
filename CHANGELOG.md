@@ -20,5 +20,7 @@
 
 ### Security
 
+- Updated Express and its request parser, plus the Socket.IO client, to releases
+  with published security fixes.
 - Hosted requests now discard client-provided Ollama upstream URLs and keys at
   the edge, forcing the operator-configured cloud backend.
